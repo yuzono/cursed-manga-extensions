@@ -178,7 +178,7 @@ index = index_pb2.Index(
         discord="https://discord.gg/85MZhUX688",
     ),
     extensionList=index_pb2.ExtensionList(extensions=final_extensions),
-    iconUrl="https://keiyoushi.github.io/android-chrome-192x192.png",
+    iconUrl="https://avatars.githubusercontent.com/u/209217388?v=4",
 )
 
 with REPO_DIR.joinpath("index.json").open("w", encoding="utf-8") as f:
