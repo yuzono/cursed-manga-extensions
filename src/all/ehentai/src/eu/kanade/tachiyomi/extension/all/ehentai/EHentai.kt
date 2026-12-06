@@ -7,16 +7,16 @@ import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -99,13 +99,13 @@ abstract class EHentai :
 
     private fun isLangNatural(): Boolean = lang !in listOf("none", "other")
 
-    override suspend fun getPopularManga(page: Int): MangasPage = if (isLangNatural()) {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = if (isLangNatural()) {
         loadListing("$baseUrl/?f_search=${languageTag()}&f_srdd=5&f_sr=on", page)
     } else {
-        getLatestUpdates(page)
+        getLatestMangaList(page)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = loadListing(baseUrl, page)
+    override suspend fun getLatestMangaList(page: Int): MangasPage = loadListing(baseUrl, page)
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         if (query.startsWith(PREFIX_ID_SEARCH)) {
@@ -164,7 +164,7 @@ abstract class EHentai :
     override val supportsRelatedMangas = true
 
     // The site has no related list: other versions of the gallery first, then galleries by its artists or groups
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
         val doc = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
 
         val parentUrl = doc.select("#gdd tr")
@@ -250,7 +250,7 @@ abstract class EHentai :
             SManga.create().apply {
                 title = galleryTitle
                 url = ExGalleryMetadata.normalizeUrl(link.attr("href"))
-                thumbnail_url = element.parent()?.selectFirst(".glthumb img")?.let { img ->
+                thumbnailUrl = element.parent()?.selectFirst(".glthumb img")?.let { img ->
                     img.absUrl("data-src").ifEmpty { img.absUrl("src") }.ifEmpty { null }
                 }
             }
@@ -275,7 +275,7 @@ abstract class EHentai :
     }
 
     // A gallery is a single chapter built from the manga url, so there is no request behind the chapter list
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -287,7 +287,7 @@ abstract class EHentai :
                 SChapter.create().apply {
                     url = manga.url
                     name = "Chapter"
-                    chapter_number = 1f
+                    chapterNumber = 1f
                 },
             )
         } else {
@@ -379,7 +379,7 @@ abstract class EHentai :
 
             SManga.create().apply {
                 copyTo(this)
-                update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+                updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
             }
         }
     }

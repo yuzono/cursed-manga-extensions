@@ -1,7 +1,7 @@
 package eu.kanade.tachiyomi.extension.all.hitomi
 
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
@@ -80,7 +80,7 @@ internal fun Gallery.toSManga() = SManga.create().apply {
     author = groups?.joinToString { it.formatted } ?: artists?.joinToString { it.formatted }
     artist = artists?.joinToString { it.formatted }
     genre = tags?.joinToString { it.formatted }
-    thumbnail_url = files.firstOrNull()?.let {
+    thumbnailUrl = files.firstOrNull()?.let {
         HttpUrl.Builder().apply {
             scheme("https")
             host(IMAGE_LOOPBACK_HOST)
@@ -103,8 +103,8 @@ internal fun Gallery.toSManga() = SManga.create().apply {
         append("Pages: ", files.size, "\n")
         language?.let { append("Language: ", language) }
     }
-    status = SManga.COMPLETED
-    update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+    status = SManga.Status.COMPLETED
+    updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
 }
 
 private fun String.toCamelCase(): String = buildString(length) {

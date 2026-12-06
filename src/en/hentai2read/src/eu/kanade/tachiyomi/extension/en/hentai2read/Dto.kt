@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.en.hentai2read
 
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseDate
 import kotlinx.serialization.SerialName
@@ -48,7 +48,7 @@ class ListingDto(private val props: Props) {
         fun toSManga() = SManga.create().apply {
             url = this@Book.url
             title = this@Book.title
-            thumbnail_url = cover
+            thumbnailUrl = cover
             this@Book.artist?.name?.takeIf { it != "Unknown" }?.let {
                 artist = it
                 author = it
@@ -143,8 +143,8 @@ class BookPageDto(private val props: Props) {
             return SChapter.create().apply {
                 url = this@Chapter.url
                 name = if (isMembers) "🔒 $label" else label
-                chapter_number = chapterNumber?.toFloatOrNull() ?: -1f
-                date_upload = dateFormat.tryParseDate(date, ZoneOffset.UTC)
+                this.chapterNumber = chapterNumber?.toFloatOrNull() ?: -1f
+                dateUpload = dateFormat.tryParseDate(date, ZoneOffset.UTC)
             }
         }
     }
@@ -158,7 +158,7 @@ class BookPageDto(private val props: Props) {
         fun toSManga() = SManga.create().apply {
             title = this@Related.title
             url = this@Related.url
-            thumbnail_url = cover
+            thumbnailUrl = cover
         }
     }
 
@@ -178,7 +178,7 @@ class BookPageDto(private val props: Props) {
 
         url = book.url
         title = book.title
-        thumbnail_url = book.cover
+        thumbnailUrl = book.cover
 
         val artists = group("artist").filter { it != "Unknown" }.joinToString().ifEmpty { null }
         artist = artists
@@ -187,9 +187,9 @@ class BookPageDto(private val props: Props) {
         genre = book.tags.joinToString { it.name }
         val statusLabel = book.status?.label.orEmpty().lowercase()
         status = when {
-            "ongoing" in statusLabel -> SManga.ONGOING
-            "completed" in statusLabel -> SManga.COMPLETED
-            else -> SManga.UNKNOWN
+            "ongoing" in statusLabel -> SManga.Status.ONGOING
+            "completed" in statusLabel -> SManga.Status.COMPLETED
+            else -> SManga.Status.UNKNOWN
         }
 
         description = buildString {

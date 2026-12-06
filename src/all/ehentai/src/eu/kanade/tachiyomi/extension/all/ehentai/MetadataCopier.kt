@@ -1,6 +1,6 @@
 package eu.kanade.tachiyomi.extension.all.ehentai
 
-import eu.kanade.tachiyomi.source.model.SManga
+import keiyoushi.source.model.SManga
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -19,7 +19,7 @@ val EX_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd 
 
 fun ExGalleryMetadata.copyTo(manga: SManga) {
     url?.let { manga.url = it }
-    thumbnailUrl?.let { manga.thumbnail_url = it }
+    thumbnailUrl?.let { manga.thumbnailUrl = it }
 
     (title ?: altTitle)?.let { manga.title = it }
 
@@ -44,13 +44,13 @@ fun ExGalleryMetadata.copyTo(manga: SManga) {
 
     // Try to automatically identify if it is ongoing, we try not to be too lenient here to avoid making mistakes
     // We default to completed
-    manga.status = SManga.COMPLETED
+    manga.status = SManga.Status.COMPLETED
     title?.let { t ->
         if (ONGOING_SUFFIX.any {
                 t.endsWith(it, ignoreCase = true)
             }
         ) {
-            manga.status = SManga.ONGOING
+            manga.status = SManga.Status.ONGOING
         }
     }
 

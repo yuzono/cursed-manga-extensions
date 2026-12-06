@@ -7,17 +7,17 @@ import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
@@ -33,6 +33,8 @@ import okhttp3.Response
 import uy.kohesive.injekt.api.get
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
+import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
+import eu.kanade.tachiyomi.source.model.SManga as LibSManga
 
 // Concrete so the generated sources keep this class name, which Komikku/SY match their delegated nHentai on
 @Source
@@ -82,7 +84,7 @@ class NHentai(
         rateLimit(4) { it.host == baseUrl.toHttpUrl().host }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage {
+    override suspend fun getPopularMangaList(page: Int): MangasPage {
         val url = "$apiUrl/search".toHttpUrl().newBuilder()
             .addQueryParameter("query", if (nhLang.isEmpty()) "\"\"" else "language:$nhLang")
             .addQueryParameter("sort", "popular")
@@ -90,7 +92,7 @@ class NHentai(
         return client.get(url.build(), Fetch.XHR).toMangasPage()
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage {
+    override suspend fun getLatestMangaList(page: Int): MangasPage {
         val url = if (nhLang.isEmpty()) {
             "$apiUrl/galleries".toHttpUrl().newBuilder()
         } else {
@@ -142,14 +144,14 @@ class NHentai(
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> {
         val id = manga.url.removeSurrounding("/g/", "/")
         val thumbServers = getConfig().thumbServers
         return client.get("$apiUrl/galleries/$id/related", Fetch.XHR).parseAs<PaginatedResponse<GalleryItem>>()
             .result.mapNotNull { it.toSMangaOrNull(thumbServers.random(), displayFullTitle) }
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -300,12 +302,20 @@ class NHentai(
         private const val SORT_PREF = "Default sort preference when searching"
     }
 
-    // Used by Komikku's delegated nHentai, which parses the details response into its metadata itself
+    // Used by Komikku's delegated nHentai, which parses the details response into its metadata itself.
+    // They override the app's HttpSource methods, so they keep the lib's model types.
 
-    fun mangaDetailsRequest(manga: SManga): Request = GET("$apiUrl/galleries/${manga.url.removeSurrounding("/g/", "/")}", headers)
+    fun mangaDetailsRequest(manga: LibSManga): Request = GET("$apiUrl/galleries/${manga.url.removeSurrounding("/g/", "/")}", headers)
         .newBuilder().fetch(Fetch.XHR).build()
 
-    fun chapterListRequest(manga: SManga): Request = mangaDetailsRequest(manga)
+    fun chapterListRequest(manga: LibSManga): Request = mangaDetailsRequest(manga)
 
-    fun chapterListParse(response: Response): List<SChapter> = listOf(response.parseAs<Hentai>().toSChapter())
+    fun chapterListParse(response: Response): List<LibSChapter> = listOf(response.parseAs<Hentai>().toSChapter().toLib())
+
+    private fun SChapter.toLib() = LibSChapter.create().also {
+        it.url = url
+        it.name = name
+        it.scanlator = scanlator
+        it.date_upload = dateUpload
+    }
 }

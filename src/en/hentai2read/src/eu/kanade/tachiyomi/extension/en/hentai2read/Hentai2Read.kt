@@ -4,17 +4,17 @@ import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstance
 import keiyoushi.utils.getPreferencesLazy
@@ -50,9 +50,9 @@ abstract class Hentai2Read :
         return rateLimit(permits = 2, period = 1.seconds) { it.host == host }
     }
 
-    override suspend fun getPopularManga(page: Int): MangasPage = client.get(rankingUrl(preferences.getString(PREF_POPULAR_PERIOD, "").orEmpty(), page), Fetch.DOCUMENT).asJsoup().toMangasPage()
+    override suspend fun getPopularMangaList(page: Int): MangasPage = client.get(rankingUrl(preferences.getString(PREF_POPULAR_PERIOD, "").orEmpty(), page), Fetch.DOCUMENT).asJsoup().toMangasPage()
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = client.get(listingUrl("/browse", page), Fetch.DOCUMENT).asJsoup().toMangasPage()
+    override suspend fun getLatestMangaList(page: Int): MangasPage = client.get(listingUrl("/browse", page), Fetch.DOCUMENT).asJsoup().toMangasPage()
 
     override suspend fun getSearchMangaList(page: Int, query: String, filters: FilterList): MangasPage {
         // Callers can pass an empty list instead of the source's filters.
@@ -137,7 +137,7 @@ abstract class Hentai2Read :
     }
 
     // Details and chapters share one page, so both are always returned.
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -160,8 +160,8 @@ abstract class Hentai2Read :
                 url = manga.url
                 // Saved so a later chapters-only refresh doesn't fall back to an older count from browsing.
                 memo = pages?.let { JsonObject(manga.memo + (MEMO_PAGE_COUNT to JsonPrimitive(it))) } ?: manga.memo
-                if (status == SManga.COMPLETED && parsedChapters.size == 1) {
-                    update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+                if (status == SManga.Status.COMPLETED && parsedChapters.size == 1) {
+                    updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
                 }
             },
             chapters = parsedChapters,
@@ -180,7 +180,7 @@ abstract class Hentai2Read :
 
     override val supportsRelatedMangas = true
 
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
         .parsePageData<BookPageDto>().related.map { it.toSManga() }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
