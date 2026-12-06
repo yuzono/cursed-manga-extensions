@@ -21,6 +21,7 @@ import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
 import keiyoushi.utils.parseAs
+import keiyoushi.utils.textOrNull
 import keiyoushi.utils.tryParseDateTime
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -246,7 +247,7 @@ abstract class EHentai :
 
         val mangas = mangaElements.mapNotNull { element ->
             val link = element.selectFirst("a") ?: return@mapNotNull null
-            val galleryTitle = link.selectFirst(".glink")?.text() ?: return@mapNotNull null
+            val galleryTitle = link.selectFirst(".glink")?.textOrNull() ?: return@mapNotNull null
             SManga.create().apply {
                 title = galleryTitle
                 url = ExGalleryMetadata.normalizeUrl(link.attr("href"))
