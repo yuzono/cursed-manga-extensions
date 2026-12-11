@@ -17,6 +17,9 @@ fun getGroups(data: Hentai): String? {
 fun getTagDescription(data: Hentai): String {
     val tags = data.tags.groupBy { it.type }
     return buildString {
+        tags["language"]?.joinToString { it.name }?.let { 
+            append("Languages: ", it, "\n") 
+        }
         tags["category"]?.joinToString { it.name }?.let {
             append("Categories: ", it, "\n")
         }
