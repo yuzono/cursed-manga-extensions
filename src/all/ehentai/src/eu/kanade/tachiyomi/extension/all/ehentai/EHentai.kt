@@ -240,32 +240,38 @@ abstract class EHentai :
 
     private fun parseMangaPage(response: Response, listingUrl: String, page: Int, requestId: Long): ListingResult {
         val doc = response.asJsoup()
-        val mangaElements = doc.select("table.itg td.glname")
-            .let { elements ->
-                if (isLangNatural() && getEnforceLanguagePref()) {
-                    // elements without a language tag are kept
-                    elements.filter { element ->
-                        element.selectFirst("div[title^=language]")?.let { it.text() == ehLang } ?: true
-                    }
-                } else {
-                    elements
-                }
+        // Support Minimal/Compact (td.glname), Extended (table.itg.glte tr), and Thumbnail (div.itg.gld .gl1t)
+        val rawElements = doc.select("table.itg td.glname")
+            .ifEmpty { doc.select("table.itg.glte tr").filter { it.selectFirst(".gl1e a") != null } }
+            .ifEmpty { doc.select("div.itg.gld .gl1t") }
+
+        val mangaElements = if (isLangNatural() && getEnforceLanguagePref()) {
+            // elements without a language tag are kept
+            rawElements.filter { element ->
+                element.selectFirst("div[title^=language]")?.let { it.text() == ehLang } ?: true
             }
+        } else {
+            rawElements
+        }
 
         val mangas = mangaElements.mapNotNull { element ->
-            val link = element.selectFirst("a") ?: return@mapNotNull null
-            val galleryTitle = link.selectFirst(".glink")?.text() ?: return@mapNotNull null
+            val link = element.selectFirst(".gl2e a, .gl1e a, a") ?: return@mapNotNull null
+            val galleryTitle = element.selectFirst(".glink")?.text()
+                ?: link.selectFirst("img")?.attr("title")?.takeIf(String::isNotBlank)
+                ?: return@mapNotNull null
+            val thumbImg = element.selectFirst(".gl1e img, img")
+                ?: element.parent()?.selectFirst(".glthumb img")
             SManga.create().apply {
                 title = formatTitle(galleryTitle)
                 url = ExGalleryMetadata.normalizeUrl(link.attr("href"))
-                thumbnail_url = element.parent()?.selectFirst(".glthumb img")?.let { img ->
+                thumbnail_url = thumbImg?.let { img ->
                     img.absUrl("data-src").ifEmpty { img.absUrl("src") }.ifEmpty { null }
                 }
             }
         }
 
         val nextId = doc.selectFirst("a#unext[href]")?.absUrl("href")?.toHttpUrlOrNull()?.queryParameter("next")
-            ?: doc.select("table.itg td.glname").lastOrNull()?.selectFirst("a")
+            ?: rawElements.lastOrNull()?.selectFirst(".gl2e a, .gl1e a, a")
                 ?.let { ExGalleryMetadata.galleryId(it.attr("href")) }
         nextId?.let { id ->
             val key = cursorKey(listingUrl, page + 1)
@@ -541,13 +547,13 @@ abstract class EHentai :
     )
 
     private fun buildUConfig(requestUrl: HttpUrl): String {
-        // "prn_n" hides the "popular right now" pane we can't parse; "dm_l" forces Compact view so table.itg td.glname matches.
+        // "prn_n" hides the "popular right now" pane we can't parse.
         // Existing WebView uconfig flags (e.g. account filters) are preserved when present.
         val existingTokens = network.client.cookieJar.loadForRequest(requestUrl)
             .firstOrNull { it.name == "uconfig" }
             ?.value
             ?.split('-')
-            ?.filter { it.isNotBlank() && !it.startsWith("prn_") && !it.startsWith("dm_") }
+            ?.filter { it.isNotBlank() && !it.startsWith("prn_") }
             .orEmpty()
 
         val hasExcludedLangs = existingTokens.any { it.startsWith("xl_") }
@@ -558,7 +564,6 @@ abstract class EHentai :
         return buildList {
             addAll(existingTokens)
             add("prn_n")
-            add("dm_l")
             if (!hasExcludedLangs) {
                 add("xl_$excludedLanguages")
             }
