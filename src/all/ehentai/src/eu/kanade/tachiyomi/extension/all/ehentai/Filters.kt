@@ -40,6 +40,7 @@ internal class Watched :
     override fun addToUri(builder: Uri.Builder) {
         if (state) {
             builder.appendPath("watched")
+            builder.appendQueryParameter("inline_set", "dm_l")
         }
     }
 }
@@ -50,6 +51,7 @@ internal class Favorites :
     override fun addToUri(builder: Uri.Builder) {
         if (state) {
             builder.appendPath("favorites.php")
+            builder.appendQueryParameter("inline_set", "dm_l")
         }
     }
 }
