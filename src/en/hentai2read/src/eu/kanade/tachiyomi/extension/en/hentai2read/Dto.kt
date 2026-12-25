@@ -102,6 +102,7 @@ class BookPageDto(private val props: Props) {
     @Serializable
     class Props(
         val book: Book,
+        val stats: Stats?,
         val chapters: List<Chapter> = emptyList(),
         val related: List<Related> = emptyList(),
         val jsonLd: List<JsonElement> = emptyList(),
@@ -123,6 +124,9 @@ class BookPageDto(private val props: Props) {
     )
 
     @Serializable
+    class Stats(val views: Long?, val rating: Double?, val ratings: Int?)
+
+    @Serializable
     class Label(val label: String)
 
     // Artist, parody, character and language tags.
@@ -142,7 +146,8 @@ class BookPageDto(private val props: Props) {
             val label = listOfNotNull(chapterNumber?.let { "Ch. $it" }, title?.ifEmpty { null }).joinToString(" - ").ifEmpty { "Chapter" }
             return SChapter.create().apply {
                 url = this@Chapter.url
-                name = if (isMembers) "🔒 $label" else label
+                name = label
+                if (isMembers) contentAccess = SChapter.ContentAccess.Locked
                 number = chapterNumber?.toDoubleOrNull() ?: Double.NaN
                 dateUpload = dateFormat.tryParseDate(date, ZoneOffset.UTC)
             }
@@ -192,21 +197,20 @@ class BookPageDto(private val props: Props) {
             else -> SManga.Status.UNKNOWN
         }
 
-        description = buildString {
-            fun section(label: String, value: String?) {
-                if (value.isNullOrEmpty()) return
-                if (isNotEmpty()) append("\n")
-                append(label, ": ", value)
-            }
-
-            section("Alternative Title", book.alt)
-            section("Parody", group("parody").joinToString())
-            section("Character", group("character").joinToString())
-            section("Type", book.type?.label)
-            section("Pages", pages?.toString())
-            section("Language", group("language").joinToString())
-            section("Released", book.year?.toString())
+        // Not split on commas, which titles have too
+        altTitles = book.alt?.split(" / ").orEmpty()
+        props.stats?.let {
+            stats = SManga.Stats(views = it.views)
+            if (it.ratings != 0) rating = SManga.Rating.of(it.rating, max = 5, votes = it.ratings)
         }
+        extraInfo = listOf(
+            SManga.ExtraInfo("Parody", group("parody")),
+            SManga.ExtraInfo("Character", group("character")),
+            SManga.ExtraInfo("Type", book.type?.label),
+            SManga.ExtraInfo("Pages", pages?.toString()),
+            SManga.ExtraInfo("Language", group("language")),
+            SManga.ExtraInfo("Released", book.year?.toString()),
+        )
     }
 }
 

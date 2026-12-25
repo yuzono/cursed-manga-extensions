@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.extension.all.hitomi
 
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.UpdateStrategy
+import keiyoushi.utils.languageTag
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
@@ -74,7 +75,7 @@ class Parody(
     val formatted get() = parody.toCamelCase()
 }
 
-internal fun Gallery.toSManga() = SManga.create().apply {
+internal fun Gallery.toSManga(setLanguage: Boolean) = SManga.create().apply {
     title = this@toSManga.title
     url = galleryurl
     author = groups?.joinToString { it.formatted } ?: artists?.joinToString { it.formatted }
@@ -89,20 +90,15 @@ internal fun Gallery.toSManga() = SManga.create().apply {
             fragment(it.hash)
         }.toString()
     }
-    description = buildString {
-        japaneseTitle?.let {
-            append("Japanese title: ", it, "\n")
-        }
-        parodys?.joinToString { it.formatted }?.let {
-            append("Series: ", it, "\n")
-        }
-        characters?.joinToString { it.formatted }?.let {
-            append("Characters: ", it, "\n")
-        }
-        type?.let { append("Type: ", it, "\n") }
-        append("Pages: ", files.size, "\n")
-        language?.let { append("Language: ", language) }
-    }
+    altTitles = listOfNotNull(japaneseTitle)
+    if (setLanguage) language = this@toSManga.language?.let(::languageTag)
+    extraInfo = listOf(
+        SManga.ExtraInfo("Series", parodys.orEmpty().map { it.formatted }),
+        SManga.ExtraInfo("Characters", characters.orEmpty().map { it.formatted }),
+        SManga.ExtraInfo("Type", type),
+        SManga.ExtraInfo("Pages", files.size.toString()),
+        SManga.ExtraInfo("Language", this@toSManga.language),
+    )
     status = SManga.Status.COMPLETED
     updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
 }

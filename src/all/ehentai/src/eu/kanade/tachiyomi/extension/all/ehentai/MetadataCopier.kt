@@ -54,33 +54,18 @@ fun ExGalleryMetadata.copyTo(manga: SManga) {
         }
     }
 
-    // Build a nice looking description out of what we know
-    val titleDesc = buildString {
-        title?.let { append("Title: $it\n") }
-        altTitle?.let { append("Alternate Title: $it\n") }
-    }
-
-    val detailsDesc = buildString {
-        uploader?.let { append("Uploader: $it\n") }
-        datePosted?.let { append("Posted: ${EX_DATE_FORMAT.withZone(ZoneOffset.UTC).format(Instant.ofEpochMilli(it))}\n") }
-        visible?.let { append("Visible: $it\n") }
-        category?.let { append("Category: $it\n") }
-        language?.let {
-            append("Language: $it")
-            if (translated == true) append(" TR")
-            append("\n")
-        }
-        size?.let { append("File Size: ${humanReadableByteCount(it, true)}\n") }
-        this@copyTo.length?.let { append("Length: $it pages\n") }
-        favorites?.let { append("Favorited: $it times\n") }
-        averageRating?.let {
-            append("Rating: $it")
-            ratingCount?.let { count -> append(" ($count)") }
-            append("\n")
-        }
-    }
-
-    manga.description = listOf(titleDesc, detailsDesc)
-        .filter(String::isNotBlank)
-        .joinToString(separator = "\n")
+    manga.altTitles = listOfNotNull(title, altTitle)
+    manga.rating = SManga.Rating.of(averageRating, max = 5, votes = ratingCount)
+    manga.stats = SManga.Stats(followers = favorites?.toLong())
+    manga.extraInfo = listOf(
+        SManga.ExtraInfo("Parodies", tags["parody"].orEmpty().map(Tag::name)),
+        SManga.ExtraInfo("Characters", tags["character"].orEmpty().map(Tag::name)),
+        SManga.ExtraInfo("Category", category),
+        SManga.ExtraInfo("Language", language?.let { if (translated == true) "$it TR" else it }),
+        SManga.ExtraInfo("Length", this@copyTo.length?.let { "$it pages" }),
+        SManga.ExtraInfo("File Size", size?.let { humanReadableByteCount(it, true) }),
+        SManga.ExtraInfo("Uploader", uploader),
+        SManga.ExtraInfo("Posted", datePosted?.let { EX_DATE_FORMAT.withZone(ZoneOffset.UTC).format(Instant.ofEpochMilli(it)) }),
+        SManga.ExtraInfo("Visible", visible),
+    )
 }

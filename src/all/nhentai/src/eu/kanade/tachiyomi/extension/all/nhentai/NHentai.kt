@@ -160,8 +160,8 @@ class NHentai(
         val id = manga.url.removeSurrounding("/g/", "/")
         val data = client.get("$apiUrl/galleries/$id", Fetch.XHR).parseAs<Hentai>()
         return SMangaUpdate(
-            manga = if (fetchDetails) data.toSManga(getConfig().thumbServers.random(), displayFullTitle) else manga,
-            chapters = listOf(data.toSChapter()),
+            manga = if (fetchDetails) data.toSManga(getConfig().thumbServers.random(), displayFullTitle, lang == "all") else manga,
+            chapters = listOf(data.toSChapter(lang == "all")),
         )
     }
 
@@ -224,7 +224,7 @@ class NHentai(
 
     // Lookups bypass getMangaUpdate, so mark the result resolved to avoid a second gallery fetch
     private suspend fun getGalleryManga(id: String): SManga = getGallery(id)
-        .toSManga(getConfig().thumbServers.random(), displayFullTitle)
+        .toSManga(getConfig().thumbServers.random(), displayFullTitle, lang == "all")
         .apply { initialized = true }
 
     private suspend fun getGallery(id: String): Hentai = client.get("$apiUrl/galleries/$id", Fetch.XHR).parseAs()
@@ -316,7 +316,7 @@ class NHentai(
 
     @Suppress("DEPRECATION")
     fun chapterListParse(response: Response): List<AppSChapter> {
-        val chapter = response.parseAs<Hentai>().toSChapter()
+        val chapter = response.parseAs<Hentai>().toSChapter(setLanguage = false)
         return listOf(
             AppSChapter.create().apply {
                 url = chapter.url

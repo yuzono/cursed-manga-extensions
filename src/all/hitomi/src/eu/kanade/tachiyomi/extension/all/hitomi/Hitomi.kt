@@ -15,6 +15,7 @@ import keiyoushi.source.model.SManga
 import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.SeedRandom
 import keiyoushi.utils.applicationContext
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.tryParseZonedDateTime
 import kotlinx.coroutines.async
@@ -456,7 +457,7 @@ abstract class Hitomi : KeiSource() {
         map { id ->
             async {
                 try {
-                    getGallery(id.toString()).takeIf(include)?.toSManga()
+                    getGallery(id.toString()).takeIf(include)?.toSManga(lang == "all")
                 } catch (e: HttpException) {
                     if (e.code == 404) {
                         return@async null
@@ -477,7 +478,7 @@ abstract class Hitomi : KeiSource() {
         if (url.host != baseUrl.toHttpUrl().host) return null
         val id = url.pathSegments.last().galleryId().toIntOrNull() ?: return null
 
-        return getGallery(id.toString()).toSManga()
+        return getGallery(id.toString()).toSManga(lang == "all")
     }
 
     override suspend fun getMangaUpdate(
@@ -492,11 +493,12 @@ abstract class Hitomi : KeiSource() {
             name = "Chapter"
             url = gallery.galleryurl
             scanlators = listOfNotNull(gallery.type)
+            if (lang == "all") language = gallery.language?.let(::languageTag)
             dateUpload = dateFormat.tryParseZonedDateTime(gallery.date)
         }
 
         return SMangaUpdate(
-            manga = gallery.toSManga(),
+            manga = gallery.toSManga(lang == "all"),
             chapters = listOf(chapter),
         )
     }

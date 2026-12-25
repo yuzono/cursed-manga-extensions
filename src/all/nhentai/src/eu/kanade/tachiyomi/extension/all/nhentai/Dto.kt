@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.extension.all.nhentai
 import keiyoushi.source.model.SChapter
 import keiyoushi.source.model.SManga
 import keiyoushi.source.model.UpdateStrategy
+import keiyoushi.utils.languageTag
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -50,7 +52,12 @@ class Hentai(
     @SerialName("num_favorites") private val numFavorites: Long,
     @SerialName("num_pages") private val numPages: Int,
 ) {
-    fun toSManga(thumbServer: String, fullTitle: Boolean) = SManga.create().apply {
+    // "translated" is a language tag too, but not a language
+    private val mangaLanguage get() = tagNames("language").mapNotNull(::languageTag).toMangaLanguage()
+
+    private fun tagNames(type: String) = tags.filter { it.type == type }.map { it.name }
+
+    fun toSManga(thumbServer: String, fullTitle: Boolean, setLanguage: Boolean) = SManga.create().apply {
         val titles = this@Hentai.title
         url = "/g/$id/"
         title = if (fullTitle) {
@@ -60,24 +67,26 @@ class Hentai(
         }
         thumbnailUrl = "$thumbServer/${thumbnail.path}"
         status = SManga.Status.COMPLETED
-        artist = getArtists(this@Hentai)
-        author = getGroups(this@Hentai).joinToString().ifEmpty { getArtists(this@Hentai) }
-        description = buildString {
-            append("Full English and Japanese titles:\n")
-            append("${titles.english ?: titles.japanese ?: titles.pretty ?: ""}\n")
-            append(titles.japanese ?: "")
-            append("\n\n")
-            append("Pages: $numPages\n")
-            append("Favorited by: $numFavorites\n")
-            append(getTagDescription(this@Hentai))
-        }
-        genres = getTags(this@Hentai)
+        artist = tagNames("artist").joinToString()
+        author = tagNames("group").joinToString().ifEmpty { artist }
+        altTitles = listOfNotNull(titles.english, titles.japanese)
+        stats = SManga.Stats(followers = numFavorites)
+        if (setLanguage) language = mangaLanguage
+        extraInfo = listOf(
+            SManga.ExtraInfo("Parodies", tagNames("parody")),
+            SManga.ExtraInfo("Characters", tagNames("character")),
+            SManga.ExtraInfo("Pages", numPages.toString()),
+            SManga.ExtraInfo("Languages", tagNames("language")),
+            SManga.ExtraInfo("Categories", tagNames("category")),
+        )
+        genres = tagNames("tag").sorted()
         updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
-    fun toSChapter() = SChapter.create().apply {
+    fun toSChapter(setLanguage: Boolean) = SChapter.create().apply {
         name = "Chapter"
-        scanlators = getGroups(this@Hentai)
+        if (setLanguage) language = mangaLanguage
+        scanlators = tagNames("group")
         dateUpload = uploadDate * 1000
         url = "/g/$id/"
     }

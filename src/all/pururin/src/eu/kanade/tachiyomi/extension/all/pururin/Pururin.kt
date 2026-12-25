@@ -16,8 +16,10 @@ import keiyoushi.source.model.SMangaUpdate
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.attrOrNull
 import keiyoushi.utils.firstInstanceOrNull
+import keiyoushi.utils.languageTag
 import keiyoushi.utils.parseAs
 import keiyoushi.utils.textOrNull
+import keiyoushi.utils.toMangaLanguage
 import kotlinx.serialization.json.JsonElement
 import okhttp3.FormBody
 import okhttp3.HttpUrl
@@ -144,6 +146,7 @@ class Pururin(
                     SChapter.create().apply {
                         url = manga.url
                         name = "Chapter"
+                        language = document.galleryLanguage()
                     },
                 )
             }
@@ -186,15 +189,23 @@ class Pururin(
         }
     }
 
-    private fun Document.parseChapters(): List<SChapter> = select(".table-collection tbody tr a")
-        .mapNotNull { element ->
+    private fun Document.parseChapters(): List<SChapter> {
+        val galleryLanguage = galleryLanguage()
+        return select(".table-collection tbody tr a").mapNotNull { element ->
             SChapter.create().apply {
                 name = element.textOrNull() ?: return@mapNotNull null
                 val href = element.absUrl("href").ifEmpty { return@mapNotNull null }
                 setUrlWithoutDomain(href)
+                language = galleryLanguage
             }
-        }
-        .reversed()
+        }.reversed()
+    }
+
+    private fun Document.galleryLanguage(): String? = if (lang == "all") {
+        select(".box-gallery .table-info a[href*=/language/]").eachText().mapNotNull(::languageTag).toMangaLanguage()
+    } else {
+        null
+    }
 
     private fun parseDetails(document: Document): SManga = SManga.create().apply {
         val gallery = document.select(".box-gallery")
@@ -204,18 +215,18 @@ class Pururin(
             .ifEmpty { gallery.select("[itemprop=author]").text() }
         artist = gallery.select("[itemprop=author]").eachText().joinToString()
         genres = gallery.select("a[href*=/content/]").eachText()
-        description = gallery.select(".table-info tr")
-            .mapNotNull { tr ->
-                val cells = tr.select("td")
-                val hidden = cells.any { cell ->
-                    cell.text().lowercase().let { "content" in it || "ratings" in it }
-                }
-                if (cells.isEmpty() || hidden) return@mapNotNull null
-
-                val values = cells.select("a").toList().ifEmpty { cells.drop(1) }
-                cells[0].text() + ": " + values.joinToString { it.text() }
-            }
-            .joinToString("\n")
+        altTitles = gallery.select(".title-secondary h2").eachText()
+        val votes = gallery.selectFirst("[itemprop=ratingCount]")?.attr("content")?.toIntOrNull()
+        if (votes != 0) {
+            rating = SManga.Rating.of(gallery.selectFirst("[itemprop=ratingValue]")?.attr("content")?.toDoubleOrNull(), max = 5, votes = votes)
+        }
+        language = document.galleryLanguage()
+        extraInfo = gallery.select(".table-info tr").mapNotNull { tr ->
+            val cells = tr.select("> td")
+            val label = cells.firstOrNull()?.text() ?: return@mapNotNull null
+            if (label in FIELD_ROWS) return@mapNotNull null
+            SManga.ExtraInfo(label, cells.select("a").eachText().ifEmpty { cells.drop(1).map { it.text() } })
+        }
         status = SManga.Status.COMPLETED
         thumbnailUrl = gallery.select("img").attr("abs:src")
     }
@@ -305,5 +316,10 @@ class Pururin(
                     name = chapter.name
                 }
             }
+    }
+
+    private companion object {
+        // Rows shown through their own fields
+        val FIELD_ROWS = setOf("Artist", "Circle", "Contents", "Ratings")
     }
 }
