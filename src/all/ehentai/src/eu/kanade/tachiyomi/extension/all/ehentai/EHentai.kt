@@ -104,13 +104,13 @@ abstract class EHentai :
     private fun isLangNatural(): Boolean = lang !in listOf("none", "other")
 
     override suspend fun getPopularManga(page: Int): MangasPage = if (isLangNatural()) {
-        loadListing("$baseUrl/?f_search=language:$ehLang&f_srdd=5&f_sr=on", page)
+        loadListing("$baseUrl/?f_search=${languageTag()}&f_srdd=5&f_sr=on", page)
     } else {
         getLatestUpdates(page)
     }
 
     override suspend fun getLatestUpdates(page: Int): MangasPage = if (isLangNatural()) {
-        loadListing("$baseUrl/?f_search=language:$ehLang", page)
+        loadListing("$baseUrl/?f_search=${languageTag()}", page)
     } else {
         loadListing(baseUrl, page)
     }
