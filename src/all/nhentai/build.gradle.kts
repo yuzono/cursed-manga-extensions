@@ -8,7 +8,6 @@ keiyoushi {
     name = "NHentai"
     versionCode = 3
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     listOf("all", "en", "ja", "zh").forEach { sourceLang ->
         source {

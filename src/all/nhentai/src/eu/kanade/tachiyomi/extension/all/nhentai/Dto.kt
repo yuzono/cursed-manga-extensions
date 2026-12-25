@@ -1,8 +1,8 @@
 package eu.kanade.tachiyomi.extension.all.nhentai
 
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.UpdateStrategy
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -32,9 +32,9 @@ class GalleryItem(
         return SManga.create().apply {
             url = "/g/$id/"
             title = if (fullTitle) rawTitle else rawTitle.shortenTitle()
-            thumbnail_url = "$thumbServer/$thumbnail"
-            status = SManga.COMPLETED
-            update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+            thumbnailUrl = "$thumbServer/$thumbnail"
+            status = SManga.Status.COMPLETED
+            updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
         }
     }
 }
@@ -58,10 +58,10 @@ class Hentai(
         } else {
             titles.pretty ?: (titles.english ?: titles.japanese)!!.shortenTitle()
         }
-        thumbnail_url = "$thumbServer/${thumbnail.path}"
-        status = SManga.COMPLETED
+        thumbnailUrl = "$thumbServer/${thumbnail.path}"
+        status = SManga.Status.COMPLETED
         artist = getArtists(this@Hentai)
-        author = getGroups(this@Hentai) ?: getArtists(this@Hentai)
+        author = getGroups(this@Hentai).joinToString().ifEmpty { getArtists(this@Hentai) }
         description = buildString {
             append("Full English and Japanese titles:\n")
             append("${titles.english ?: titles.japanese ?: titles.pretty ?: ""}\n")
@@ -71,14 +71,14 @@ class Hentai(
             append("Favorited by: $numFavorites\n")
             append(getTagDescription(this@Hentai))
         }
-        genre = getTags(this@Hentai)
-        update_strategy = UpdateStrategy.ONLY_FETCH_ONCE
+        genres = getTags(this@Hentai)
+        updateStrategy = UpdateStrategy.ONLY_FETCH_ONCE
     }
 
     fun toSChapter() = SChapter.create().apply {
         name = "Chapter"
-        scanlator = getGroups(this@Hentai)
-        date_upload = uploadDate * 1000
+        scanlators = getGroups(this@Hentai)
+        dateUpload = uploadDate * 1000
         url = "/g/$id/"
     }
 }

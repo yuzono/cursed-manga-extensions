@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Hentai2Read"
-    versionCode = 23
+    versionCode = 24
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     source {
         lang = "en"

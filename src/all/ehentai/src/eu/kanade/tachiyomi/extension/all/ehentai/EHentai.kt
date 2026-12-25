@@ -8,16 +8,16 @@ import androidx.preference.ListPreference
 import androidx.preference.PreferenceScreen
 import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.model.MangasPage
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.model.SChapter
-import eu.kanade.tachiyomi.source.model.SManga
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import keiyoushi.annotation.Source
 import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.source.KeiSource
-import keiyoushi.source.SMangaUpdate
+import keiyoushi.source.model.MangasPage
+import keiyoushi.source.model.Page
+import keiyoushi.source.model.SChapter
+import keiyoushi.source.model.SManga
+import keiyoushi.source.model.SMangaUpdate
+import keiyoushi.source.model.UpdateStrategy
 import keiyoushi.utils.asJsoup
 import keiyoushi.utils.firstInstanceOrNull
 import keiyoushi.utils.getPreferencesLazy
@@ -103,13 +103,13 @@ abstract class EHentai :
 
     private fun isLangNatural(): Boolean = lang !in listOf("none", "other")
 
-    override suspend fun getPopularManga(page: Int): MangasPage = if (isLangNatural()) {
+    override suspend fun getPopularMangaList(page: Int): MangasPage = if (isLangNatural()) {
         loadListing("$baseUrl/?f_search=${languageTag()}&f_srdd=5&f_sr=on", page)
     } else {
-        getLatestUpdates(page)
+        getLatestMangaList(page)
     }
 
-    override suspend fun getLatestUpdates(page: Int): MangasPage = if (isLangNatural()) {
+    override suspend fun getLatestMangaList(page: Int): MangasPage = if (isLangNatural()) {
         loadListing("$baseUrl/?f_search=${languageTag()}", page)
     } else {
         loadListing(baseUrl, page)
@@ -172,7 +172,7 @@ abstract class EHentai :
     override val supportsRelatedMangas = true
 
     // The site has no related list: other versions of the gallery first, then galleries by its artists or groups
-    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
+    override suspend fun getRelatedMangaList(manga: SManga): List<SManga> = coroutineScope {
         val doc = client.get("$baseUrl${manga.url}", Fetch.DOCUMENT).asJsoup()
 
         val parentUrl = doc.select("#gdd tr")
@@ -264,7 +264,7 @@ abstract class EHentai :
             SManga.create().apply {
                 title = formatTitle(galleryTitle)
                 url = ExGalleryMetadata.normalizeUrl(link.attr("href"))
-                thumbnail_url = thumbImg?.let { img ->
+                thumbnailUrl = thumbImg?.let { img ->
                     img.absUrl("data-src").ifEmpty { img.absUrl("src") }.ifEmpty { null }
                 }
             }
@@ -288,7 +288,7 @@ abstract class EHentai :
         return ListingResult(MangasPage(mangas, hasNextPage), nextId)
     }
 
-    override suspend fun fetchMangaUpdate(
+    override suspend fun getMangaUpdate(
         manga: SManga,
         chapters: List<SChapter>,
         fetchDetails: Boolean,
@@ -314,7 +314,7 @@ abstract class EHentai :
                 SChapter.create().apply {
                     url = manga.url
                     name = "Chapter"
-                    chapter_number = 1f
+                    number = 1.0
                 },
             )
         }
@@ -353,8 +353,8 @@ abstract class EHentai :
         val self = SChapter.create().apply {
             url = rootUrl
             name = "v1: ${doc.selectFirst("#gn")?.text().orEmpty()}"
-            chapter_number = 1f
-            date_upload = rootPosted?.let { EX_DATE_FORMAT.tryParseDateTime(it, ZoneOffset.UTC) } ?: 0L
+            number = 1.0
+            dateUpload = rootPosted?.let { EX_DATE_FORMAT.tryParseDateTime(it, ZoneOffset.UTC) } ?: 0L
         }
 
         val newerChapters = doc.select("#gnd a").mapIndexed { index, newGallery ->
@@ -363,8 +363,8 @@ abstract class EHentai :
             SChapter.create().apply {
                 url = ExGalleryMetadata.normalizeUrl(link)
                 name = "v${index + 2}: ${newGallery.text()}"
-                chapter_number = index + 2f
-                date_upload = posted?.let { EX_DATE_FORMAT.tryParseDateTime(it, ZoneOffset.UTC) } ?: 0L
+                number = index + 2.0
+                dateUpload = posted?.let { EX_DATE_FORMAT.tryParseDateTime(it, ZoneOffset.UTC) } ?: 0L
             }
         }
 
@@ -457,7 +457,7 @@ abstract class EHentai :
             SManga.create().apply {
                 copyTo(this)
                 (this@with.title ?: this@with.altTitle)?.let { title = formatTitle(it) }
-                update_strategy = if (getShowVersionsPref()) UpdateStrategy.ALWAYS_UPDATE else UpdateStrategy.ONLY_FETCH_ONCE
+                updateStrategy = if (getShowVersionsPref()) UpdateStrategy.ALWAYS_UPDATE else UpdateStrategy.ONLY_FETCH_ONCE
             }
         }
     }

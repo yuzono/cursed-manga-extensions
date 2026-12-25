@@ -6,9 +6,8 @@ plugins {
 
 keiyoushi {
     name = "Pururin"
-    versionCode = 3
+    versionCode = 4
     contentWarning = ContentWarning.NSFW
-    libVersion = "1.6"
 
     listOf("all", "en", "ja").forEach { sourceLang ->
         source {
